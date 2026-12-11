@@ -8,7 +8,7 @@ pub(super) struct View3dPlugin;
 impl IPlugin for View3dPlugin {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_system("render", BuildView3dSystem)?;
         Ok(())
     }

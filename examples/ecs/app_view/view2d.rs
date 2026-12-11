@@ -14,7 +14,7 @@ pub(super) struct View2dPlugin;
 impl IPlugin for View2dPlugin {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         let mut view_entity1 = Entity::new();
         view_entity1.add_component(ElementTree::new("page 1"));
         ctx.add_entity(view_entity1);

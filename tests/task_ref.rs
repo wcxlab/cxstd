@@ -143,7 +143,7 @@ struct Tasks;
 impl IPlugin for Tasks {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_stage("update");
         ctx.add_system("update", AddTask)?;
         ctx.add_task(async { 2 }, |output, _, _, access| {

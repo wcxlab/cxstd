@@ -137,7 +137,7 @@ impl<C: 'static> Ecs<C> {
         host: &mut C,
     ) -> anyhow::Result<()> {
         let id = handle.plugin_id()?;
-        if let Err(error) = self.init_plugin_with(&mut plugin, host, id) {
+        if let Err(error) = self.mount_plugin_with(&mut plugin, host, id) {
             self.remove_plugin_steps(id);
             return Err(error);
         }
@@ -145,9 +145,9 @@ impl<C: 'static> Ecs<C> {
         Ok(())
     }
 
-    /// Clean up and destroy the referenced plugin. Failed cleanup retains the instance
+    /// Unmount and destroy the referenced plugin. Failed unmount retains the instance
     /// for a retry. Systems and barriers registered by the plugin are removed
-    /// after successful cleanup. Stages, resources, and entities stay in the ECS.
+    /// after successful unmount. Stages, resources, and entities stay in the ECS.
     pub fn remove_plugin_with<P: IPlugin<C>>(
         &mut self,
         handle: Ref<P>,
@@ -160,7 +160,7 @@ impl<C: 'static> Ecs<C> {
             .ok_or_else(|| anyhow!("plugin is not registered in this Ecs"))?
             .downcast::<P>()
             .expect("plugin type matches its handle");
-        if let Err(error) = self.cleanup_plugin_with(&mut *plugin, host) {
+        if let Err(error) = self.unmount_plugin_with(&mut *plugin, host) {
             self.plugins.insert(id, plugin);
             return Err(error);
         }
@@ -204,9 +204,9 @@ impl<C: 'static> Ecs<C> {
             .expect("plugin type matches its handle"))
     }
 
-    /// Extract dependencies, initialize the plugin once, then apply its setup registrations.
-    /// Failed initialization discards pending registrations; direct mutations through ResMut remain.
-    fn init_plugin_with<P: IPlugin<C>>(
+    /// Mount the plugin and apply its registrations after releasing dependency borrows.
+    /// A failed mount discards registrations. Direct mutations through ResMut remain.
+    fn mount_plugin_with<P: IPlugin<C>>(
         &mut self,
         plugin: &mut P,
         host: &mut C,
@@ -222,7 +222,7 @@ impl<C: 'static> Ecs<C> {
                 context: host,
                 access,
             })?;
-            plugin.init(
+            plugin.mount(
                 PluginContext {
                     system: SystemContext {
                         world: &self.world,
@@ -239,23 +239,32 @@ impl<C: 'static> Ecs<C> {
         Ok(())
     }
 
-    fn cleanup_plugin_with<P: IPlugin<C>>(
+    fn unmount_plugin_with<P: IPlugin<C>>(
         &mut self,
         plugin: &mut P,
         host: &mut C,
     ) -> anyhow::Result<()> {
         let registrations = Registrations::default();
         {
+            P::Deps::access(&mut SystemAccess::default())?;
             let mut access = self.facilities();
             access.registrations = Some(&registrations);
-            plugin.cleanup(PluginContext {
-                system: SystemContext {
-                    world: &self.world,
-                    access,
-                },
-                registrations: &registrations,
-                stages: &self.stages,
+            let deps = P::Deps::fetch(SystemInput {
+                world: &self.world,
+                context: host,
+                access,
             })?;
+            plugin.unmount(
+                PluginContext {
+                    system: SystemContext {
+                        world: &self.world,
+                        access,
+                    },
+                    registrations: &registrations,
+                    stages: &self.stages,
+                },
+                deps,
+            )?;
         }
         registrations.apply(self, host)?;
         self.apply_commands(host)?;

@@ -1,6 +1,7 @@
 //! ECS-owned plugins registered through `ecs.add_plugin(plugin)`.
 //! PluginContext is always the first hook argument after self, followed by deps.
-//! Initialization dependencies use the same extraction as systems. Setup registrations are deferred.
+//! Mount and unmount use the same dependency extraction as systems.
+//! Registrations are deferred until the hook returns successfully.
 //!
 //! ```
 //! use cxstd::ecs::{PluginContext, Ecs, IPlugin, Res, ResMut, resource, ISystem, SystemContext};
@@ -25,7 +26,7 @@
 //! impl IPlugin for CounterPlugin {
 //!     type Deps = Res<'static, Initial>;
 //!
-//!     fn init(&mut self, ctx: PluginContext, deps: Res<Initial>) -> anyhow::Result<()> {
+//!     fn mount(&mut self, ctx: PluginContext, deps: Res<Initial>) -> anyhow::Result<()> {
 //!         let initial = deps;
 //!         ctx.add_resource(Count(initial.0));
 //!         ctx.add_stage("update");
@@ -56,7 +57,7 @@ use crate::Ref;
 
 use super::{IDependences, Ecs, PluginContext};
 
-/// Groups ECS setup and optional cleanup behind an ECS-owned instance.
+/// Groups mount and unmount hooks behind an ECS-owned instance.
 pub trait IPlugin<C: 'static = ()>: 'static {
     type Deps: IDependences<C>;
 
@@ -65,15 +66,19 @@ pub trait IPlugin<C: 'static = ()>: 'static {
         std::any::type_name::<Self>()
     }
 
-    fn init(
+    fn mount(
         &mut self,
         ctx: PluginContext<'_, C>,
         deps: <Self::Deps as IDependences<C>>::Item<'_>,
     ) -> anyhow::Result<()>;
 
-    /// Release plugin-owned entities and handles. After successful cleanup, the
-    /// ECS removes the systems and barriers registered by `init`.
-    fn cleanup(&mut self, _ctx: PluginContext<'_, C>) -> anyhow::Result<()> {
+    /// Release plugin-owned entities and handles. After successful unmount, the
+    /// ECS removes the systems and barriers registered by `mount`.
+    fn unmount(
+        &mut self,
+        _ctx: PluginContext<'_, C>,
+        _deps: <Self::Deps as IDependences<C>>::Item<'_>,
+    ) -> anyhow::Result<()> {
         Ok(())
     }
 }

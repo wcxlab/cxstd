@@ -22,7 +22,7 @@ struct MissingStage;
 impl IPlugin for MissingStage {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_resource(Ready);
         ctx.add_system(
             "missing",
@@ -52,7 +52,7 @@ struct OrderedStage;
 impl IPlugin for OrderedStage {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         assert!(ctx.add_apply_deferred("later").is_err());
         assert!(
             ctx.add_system(
@@ -89,7 +89,7 @@ struct Configure;
 impl IPlugin for Configure {
     type Deps = (Res<'static, Settings>,);
 
-    fn init(&mut self, ctx: PluginContext, deps: (Res<Settings>,)) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, deps: (Res<Settings>,)) -> anyhow::Result<()> {
         let (settings,) = deps;
         assert_eq!(ctx.world().entities().count(), 0);
         ctx.add_resource(Settings(settings.0 + 1));
@@ -157,7 +157,7 @@ struct NeedsSettings(Rc<Cell<bool>>);
 impl IPlugin for NeedsSettings {
     type Deps = Res<'static, Settings>;
 
-    fn init(&mut self, _: PluginContext, deps: Res<Settings>) -> anyhow::Result<()> {
+    fn mount(&mut self, _: PluginContext, deps: Res<Settings>) -> anyhow::Result<()> {
         let _ = deps;
         self.0.set(true);
         Ok(())
@@ -177,7 +177,7 @@ struct Conflicting(Rc<Cell<bool>>);
 impl IPlugin for Conflicting {
     type Deps = (Res<'static, Settings>, ResMut<'static, Settings>);
 
-    fn init(
+    fn mount(
         &mut self,
         _: PluginContext,
         deps: (Res<Settings>, ResMut<Settings>),
@@ -210,7 +210,7 @@ struct Failing(Rc<Cell<bool>>);
 impl IPlugin for Failing {
     type Deps = ResMut<'static, Settings>;
 
-    fn init(&mut self, ctx: PluginContext, deps: ResMut<Settings>) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, deps: ResMut<Settings>) -> anyhow::Result<()> {
         let mut settings = deps;
         settings.0 = 7;
         ctx.add_resource(Dropped(self.0.clone()));
@@ -257,7 +257,7 @@ struct Hosted;
 impl IPlugin<Host> for Hosted {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext<Host>, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext<Host>, _deps: ()) -> anyhow::Result<()> {
         ctx.queue_with(|_, host, _| {
             host.0 += 1;
             Ok(())
@@ -266,7 +266,7 @@ impl IPlugin<Host> for Hosted {
         Ok(())
     }
 
-    fn cleanup(&mut self, ctx: PluginContext<Host>) -> anyhow::Result<()> {
+    fn unmount(&mut self, ctx: PluginContext<Host>, _deps: ()) -> anyhow::Result<()> {
         ctx.queue_with(|_, host, _| {
             host.0 += 10;
             Ok(())
@@ -295,7 +295,7 @@ struct Inspected;
 impl IPlugin for Inspected {
     type Deps = (Res<'static, Settings>, Query<'static, &'static Position>);
 
-    fn init(
+    fn mount(
         &mut self,
         ctx: PluginContext,
         deps: (Res<Settings>, Query<&Position>),
@@ -306,17 +306,30 @@ impl IPlugin for Inspected {
         ]));
         Ok(())
     }
+
+    fn unmount(
+        &mut self,
+        ctx: PluginContext,
+        (settings, positions): (Res<Settings>, Query<&Position>),
+    ) -> anyhow::Result<()> {
+        let total = positions.iter().map(|position| position.0).sum::<u32>();
+        ctx.resource_mut::<Trace>()?.0.push(total + settings.0);
+        Ok(())
+    }
 }
 
 #[test]
-fn plugin_init_can_inject_component_queries() -> anyhow::Result<()> {
+fn plugin_mount_and_unmount_inject_current_dependencies() -> anyhow::Result<()> {
     let (_runtime, mut ecs) = support::ecs::<()>()?;
     let mut entity = Entity::new();
     entity.add_component(Position(3));
     ecs.world_mut().add_entity(entity);
     ecs.add_resource(Settings(4))?;
-    ecs.add_plugin(Inspected)?;
+    let plugin = ecs.add_plugin(Inspected)?;
     assert_eq!(ecs.resource::<Trace>()?.0, [7]);
+    ecs.add_resource(Settings(9))?;
+    ecs.remove_plugin(plugin)?;
+    assert_eq!(ecs.resource::<Trace>()?.0, [7, 12]);
     Ok(())
 }
 
@@ -330,12 +343,12 @@ struct Managed {
 impl IPlugin for Managed {
     type Deps = ();
 
-    fn init(&mut self, _: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, _: PluginContext, _deps: ()) -> anyhow::Result<()> {
         self.log.borrow_mut().push(("init", self.value));
         Ok(())
     }
 
-    fn cleanup(&mut self, _: PluginContext) -> anyhow::Result<()> {
+    fn unmount(&mut self, _: PluginContext, _deps: ()) -> anyhow::Result<()> {
         anyhow::ensure!(!self.fail_cleanup, "expected cleanup failure");
         self.log.borrow_mut().push(("cleanup", self.value));
         Ok(())

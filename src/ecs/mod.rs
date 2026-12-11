@@ -19,8 +19,8 @@
 //! registered stages in registration order without advancing facilities.
 //! Command barriers consume one batch and remain explicit.
 //! ECS-owned IPlugin instances use `ecs.add_plugin(plugin)` to obtain a `cxstd::Ref`,
-//! then `ecs.remove_plugin(handle)` for cleanup and removal. Deps declare
-//! injected dependencies. Hooks receive PluginContext instead of the owning Ecs.
+//! then `ecs.remove_plugin(handle)` to unmount them. Deps declare injected
+//! dependencies for both hooks. Hooks receive the PluginContext.
 //! `Entity::new()` collects components through `entity.add_component(component)`;
 //! `world.add_entity(entity)` transfers them into the World and returns an EntityId.
 //!

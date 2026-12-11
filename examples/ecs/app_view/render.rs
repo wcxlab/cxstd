@@ -13,7 +13,7 @@ pub(super) struct RenderPlugin;
 impl IPlugin for RenderPlugin {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_resource(PaintList::default());
         ctx.add_system("update", UpdateCounterSystem)?;
         ctx.add_apply_deferred("update")?;
@@ -21,7 +21,7 @@ impl IPlugin for RenderPlugin {
         Ok(())
     }
 
-    fn cleanup(&mut self, ctx: PluginContext) -> anyhow::Result<()> {
+    fn unmount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         let tasks: Vec<_> = ctx
             .world()
             .query::<CounterLoop>()

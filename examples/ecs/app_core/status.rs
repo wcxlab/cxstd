@@ -15,7 +15,7 @@ pub(super) struct StatusPlugin;
 impl IPlugin for StatusPlugin {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_resource(Status {
             current_time: Instant::now(),
             update_duration: Duration::ZERO,

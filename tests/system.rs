@@ -40,7 +40,7 @@ struct SetupPlugin;
 impl IPlugin for SetupPlugin {
     type Deps = ();
 
-    fn init(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         ctx.add_resource(Trace::default());
         ctx.add_stage("update");
         ctx.add_system("update", StatefulSystem::default())?;
@@ -56,7 +56,7 @@ impl IPlugin for NamedPlugin {
         "named-plugin"
     }
 
-    fn init(&mut self, _ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
+    fn mount(&mut self, _ctx: PluginContext, _deps: ()) -> anyhow::Result<()> {
         Ok(())
     }
 }
