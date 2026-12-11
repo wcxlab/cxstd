@@ -1,0 +1,14 @@
+[package]
+name = "cxstd-macros"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+
+[lib]
+proc-macro = true
+
+[dependencies]
+proc-macro-crate = "3"
+quote = "1"
+syn = { version = "2", features = ["full"] }
